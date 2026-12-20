@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 enum AppTab: Int, Hashable {
-    case week = 0, diary = 1, reports = 2
+    case week = 0, diary = 1, reports = 2, settings = 3
 }
 
 struct RootTabView: View {
@@ -21,6 +21,9 @@ struct RootTabView: View {
             ReportsView()
                 .tabItem { Label("报告", systemImage: "chart.pie") }
                 .tag(AppTab.reports)
+            SettingsView()
+                .tabItem { Label("设置", systemImage: "gearshape") }
+                .tag(AppTab.settings)
         }
         .task {
             guard !didBoot else { return }

@@ -18,12 +18,14 @@ struct WeekPlanView: View {
                       vm: vm,
                       categories: categories,
                       onOpenDay: { path.append(DayRoute(day: $0)) },
+                      onOpenDiary: { path.append(DiaryRoute(day: $0)) },
                       onEdit: { editor = $0 },
                       onManage: { path.append(ManageCategoriesRoute()) })
                 .id(vm.weekStart)
                 .background(Theme.background.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: DayRoute.self) { DayDetailView(day: $0.day) }
+                .navigationDestination(for: DiaryRoute.self) { DiaryEditorView(day: $0.day) }
                 .navigationDestination(for: ManageCategoriesRoute.self) { _ in CategoryManagerView() }
                 .sheet(item: $editor) { target in
                     BlockEditorSheet(target: target, categories: categories) { undo = $0 }
@@ -74,22 +76,28 @@ private struct WeekBoard: View {
     @Bindable var vm: WeekViewModel
     let categories: [PlanCategory]
     var onOpenDay: (Date) -> Void
+    var onOpenDiary: (Date) -> Void
     var onEdit: (EditorTarget) -> Void
     var onManage: () -> Void
 
     @Query private var blocks: [PlanBlock]
+    @Query private var diaries: [DiaryEntry]
+    @AppStorage(FoldedHours.storageKey) private var foldedHours = FoldedHours.defaultValue
     private let haptic = UISelectionFeedbackGenerator()
 
     init(weekStart: Date, vm: WeekViewModel, categories: [PlanCategory],
-         onOpenDay: @escaping (Date) -> Void, onEdit: @escaping (EditorTarget) -> Void, onManage: @escaping () -> Void) {
+         onOpenDay: @escaping (Date) -> Void, onOpenDiary: @escaping (Date) -> Void,
+         onEdit: @escaping (EditorTarget) -> Void, onManage: @escaping () -> Void) {
         self.weekStart = weekStart
         self.vm = vm
         self.categories = categories
         self.onOpenDay = onOpenDay
+        self.onOpenDiary = onOpenDiary
         self.onEdit = onEdit
         self.onManage = onManage
         let end = Cal.add(days: 7, to: weekStart)
         _blocks = Query(filter: #Predicate<PlanBlock> { $0.dayStart >= weekStart && $0.dayStart < end })
+        _diaries = Query(filter: #Predicate<DiaryEntry> { $0.dayStart >= weekStart && $0.dayStart < end })
     }
 
     private var days: [Date] { Cal.days(ofWeek: weekStart) }
@@ -107,6 +115,20 @@ private struct WeekBoard: View {
         return blocks.filter { $0.categoryUID.map { s[$0] != nil } ?? false }.count
     }
     private var todayIndex: Int? { days.firstIndex(where: Cal.isToday) }
+    private var layout: GridLayout {
+        GridLayout(rowHeight: WeekGridView.rowHeight, folded: FoldedHours.decode(foldedHours))
+    }
+    /// Open at 07:00, or at the fold strip right above it so the folded hours are easy to spot.
+    private var initialOffsetY: CGFloat {
+        let l = layout
+        return l.isVisible(13) ? l.slotTop[14] : max(0, l.slotTop[14] - GridLayout.foldHeight)
+    }
+    private var diaryFaces: [String?] {
+        days.map { day in
+            guard let e = diaries.first(where: { Cal.dayStart($0.dayStart) == day }), !e.isEmpty else { return nil }
+            return e.mood?.face ?? "📖"
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -124,16 +146,19 @@ private struct WeekBoard: View {
                 withAnimation(.snappy) { dx < 0 ? vm.nextWeek() : vm.previousWeek() }
             })
 
-            PaintScrollView(contentHeight: WeekGridView.contentHeight,
+            PaintScrollView(contentHeight: WeekGridView.contentHeight(layout),
                             paintMode: vm.paintMode,
                             scrollZoneWidth: WeekGridView.timeColumnWidth + 4,
-                            initialOffsetY: WeekGridView.rowHeight * 14) {
-                WeekGridView(segments: segments,
+                            initialOffsetY: initialOffsetY) {
+                WeekGridView(layout: layout,
+                             segments: segments,
                              styles: styles,
                              todayIndex: todayIndex,
                              paintMode: vm.paintMode,
+                             diaryFaces: diaryFaces,
                              onTap: { d, s in tapCell(day: d, slot: s) },
-                             onPaint: { d, s in paint(day: d, slot: s) })
+                             onPaint: { d, s in paint(day: d, slot: s) },
+                             onOpenDiary: { onOpenDiary(days[$0]) })
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .layoutPriority(1)

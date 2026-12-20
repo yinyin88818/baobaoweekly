@@ -153,8 +153,7 @@ struct ReportsView: View {
                     Divider().overlay(Theme.line)
                 }
                 CategoryRow(name: "空闲时间", fill: CategoryStyle.free.fill, text: CategoryStyle.free.text,
-                            hours: r.freeHours, share: r.totalHours > 0 ? r.freeHours / r.totalHours : 0,
-                            showsChevron: false, shareLabel: "占全部")
+                            hours: r.freeHours, share: nil, showsChevron: false)
             }
         }
     }
@@ -165,9 +164,9 @@ struct CategoryRow: View {
     let fill: Color
     let text: Color
     let hours: Double
-    let share: Double
+    /// Share of planned time; nil hides the bar and percentage (空闲时间 shows hours only).
+    let share: Double?
     let showsChevron: Bool
-    var shareLabel: String = ""
 
     var body: some View {
         HStack(spacing: 12) {
@@ -182,18 +181,20 @@ struct CategoryRow: View {
                     Text("\(Cal.hoursText(hours)) 小时").font(Theme.rounded(15, .bold)).foregroundStyle(Theme.ink)
                         .monospacedDigit()
                 }
-                HStack(spacing: 8) {
-                    GeometryReader { g in
-                        Capsule().fill(Theme.background)
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(fill).frame(width: max(4, g.size.width * share))
-                            }
+                if let share {
+                    HStack(spacing: 8) {
+                        GeometryReader { g in
+                            Capsule().fill(Theme.background)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(fill).frame(width: max(4, g.size.width * share))
+                                }
+                        }
+                        .frame(height: 6)
+                        Text("\(Int((share * 100).rounded()))%")
+                            .font(Theme.rounded(12, .medium)).foregroundStyle(Theme.secondary)
+                            .monospacedDigit()
+                            .frame(minWidth: 40, alignment: .trailing)
                     }
-                    .frame(height: 6)
-                    Text("\(shareLabel)\(Int((share * 100).rounded()))%")
-                        .font(Theme.rounded(12, .medium)).foregroundStyle(Theme.secondary)
-                        .monospacedDigit()
-                        .frame(minWidth: 40, alignment: .trailing)
                 }
             }
             if showsChevron {

@@ -78,7 +78,7 @@ enum DemoData {
 
 /// DEBUG-only launch arguments used for automated screenshots:
 ///   -demo YES       seed demo data on launch
-///   -startTab N     0 周计划, 1 日记, 2 报告
+///   -startTab N     0 周计划, 1 日记, 2 报告, 3 设置
 enum DebugLaunch {
     static func apply(context: ModelContext, setTab: (AppTab) -> Void) {
         let d = UserDefaults.standard

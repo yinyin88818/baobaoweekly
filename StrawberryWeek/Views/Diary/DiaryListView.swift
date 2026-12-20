@@ -70,24 +70,29 @@ struct DiaryListView: View {
             .navigationDestination(for: DiaryRoute.self) { DiaryEditorView(day: $0.day) }
             .sheet(isPresented: $showPicker) {
                 NavigationStack {
-                    DatePicker("日期", selection: $pickedDate, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                        .environment(\.locale, Locale(identifier: "zh_CN"))
-                        .environment(\.calendar, Cal.calendar)
-                        .padding()
-                        .navigationTitle("写哪一天？")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("取消") { showPicker = false } }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("打开") {
-                                    showPicker = false
-                                    path.append(DiaryRoute(day: Cal.dayStart(pickedDate)))
-                                }.fontWeight(.bold)
-                            }
+                    VStack(spacing: 6) {
+                        DiaryCalendarView(selection: $pickedDate,
+                                          diaryDays: Set(visible.map { Cal.dayStart($0.dayStart) }))
+                        Label("表示这天写过日记", systemImage: "heart.fill")
+                            .font(Theme.rounded(12, .medium))
+                            .foregroundStyle(Theme.secondary)
+                            .labelStyle(DiaryLegendLabelStyle())
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal)
+                    .navigationTitle("写哪一天？")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("取消") { showPicker = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("打开") {
+                                showPicker = false
+                                path.append(DiaryRoute(day: Cal.dayStart(pickedDate)))
+                            }.fontWeight(.bold)
                         }
+                    }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])   // the calendar doesn't fit at .medium
                 .presentationBackground(Theme.background)
             }
         }
@@ -96,6 +101,16 @@ struct DiaryListView: View {
     private var todayPreview: String {
         guard let e = todayEntry, !e.isEmpty else { return "点这里写今天的日记" }
         return e.text.isEmpty ? (e.mood?.label ?? "") : e.text
+    }
+}
+
+/// Heart in the calendar's marker color, then the text.
+private struct DiaryLegendLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.font(.system(size: 10)).foregroundStyle(Theme.title)
+            configuration.title
+        }
     }
 }
 
